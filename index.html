@@ -203,7 +203,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .lock button.bio[hidden]{display:none}
 .lock button.bio svg{width:22px;height:22px}
 </style>
-<div class="lock" id="lock" hidden><form id="lockf" autocomplete="on"><img src="icon-192.png" alt=""><h1>凪のタスク</h1><p id="lockmsg">パスワードを入れてください</p><input id="lockpw" type="password" autocomplete="current-password" aria-label="パスワード" required><button id="lockbio" type="button" class="bio" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 11v4M8.5 8.8A5 5 0 0 1 17 12v1.5M7 13v-1a5 5 0 0 1 .5-2.2M17 16.5c-.3 1.6-1 3-2 4.2M9 20.5c.8-1.6 1.2-3.4 1-5.2M12 3a9 9 0 0 1 9 9v1M3 13v-1a9 9 0 0 1 4.5-7.8"/></svg>指紋でひらく</button><button id="lockbtn" type="submit">パスワードでひらく</button></form></div>
+<div class="lock" id="lock" hidden><form id="lockf" autocomplete="on"><img src="icon-192.png" alt=""><h1>凪のタスク</h1><p id="lockmsg">パスワードを入れてください</p><input id="lockpw" type="password" autocomplete="current-password" aria-label="パスワード" required><button id="lockbio" type="button" class="bio" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 11v4M8.5 8.8A5 5 0 0 1 17 12v1.5M7 13v-1a5 5 0 0 1 .5-2.2M17 16.5c-.3 1.6-1 3-2 4.2M9 20.5c.8-1.6 1.2-3.4 1-5.2M12 3a9 9 0 0 1 9 9v1M3 13v-1a9 9 0 0 1 4.5-7.8"/></svg>指紋でひらく</button><button id="lockbtn" type="submit">パスワードでひらく</button><small id="lockdiag" style="font-size:12px;color:#8ea2bd;margin-top:8px"></small></form></div>
 <div class="toast" id="toast" role="status"><span id="toasttx"></span><button id="toastbtn">元に戻す</button></div>
 
 <style>
@@ -520,7 +520,7 @@ async function onAct(e){
  else if(a==='setpw'){const p1=$('pw1').value,p2=$('pw2').value;if(p1.length<6){toast('6文字以上にしてください');return}if(p1!==p2){toast('2回の入力が一致しません');return}
   S.busy++;syncLine();try{await gs('setPassword',p1);KEY=p1;const hadBio=!!bioGet();if(hadBio)bioClear();$('pw1').value='';$('pw2').value='';toast(hadBio?'パスワードを設定しました。指紋は登録し直してください':'パスワードを設定しました');render()}catch(err){toast(err.code==='tool_error'&&err.message?err.message:'設定できませんでした')}S.busy--;syncLine()}
  else if(a==='logout')lock();
- else if(a==='bio-on'){try{await bioRegister();toast('指紋を登録しました');render()}catch(err){toast(err&&err.message==='noprf'?'この端末では指紋の保存に対応していません':'登録できませんでした')}}
+ else if(a==='bio-on'){try{await bioRegister();toast('指紋を登録しました');render()}catch(err){toast(err&&err.message==='noprf'?'この端末では指紋の保存に対応していません':'登録できませんでした（'+(err&&(err.name+':'+err.message)||'不明')+'）')}}
  else if(a==='bio-off'){bioClear();toast('指紋を解除しました');render()}
  else if(a==='retry'){S.busy++;syncLine();try{await loadNow()}catch(err){S.err=err}S.busy--;render()}
 }
@@ -556,6 +556,7 @@ async function bioRegister(){
  const iv=rnd(12);
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(KEY));
  localStorage.setItem(BIO,JSON.stringify({id:b64e(id),salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}));
+ if(!bioGet())throw new Error('nostore');
 }
 async function bioUnlock(){
  const b=bioGet();if(!b)return;
@@ -570,13 +571,15 @@ async function bioUnlock(){
   else $('lockmsg').textContent=err.code==='offline'?'ネットにつながっていません':'つながりませんでした。もう一度試してください'}
 }
 $('lockbio').onclick=()=>bioUnlock();
-(async()=>{try{bioOK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){bioOK=false}if(tab==='done')render()})();
+(async()=>{try{bioOK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){bioOK=false}diag();if(tab==='done')render()})();
 
+const VER='v8';
+function diag(){const el=$('lockdiag');if(el)el.textContent=`${VER}・指紋の登録: ${bioGet()?'あり':'なし'}・端末: ${bioOK?'対応':'未確認/非対応'}`}
 function lock(msg){
  KEY='';S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err=null;closeSheet();render();
  $('lockmsg').textContent=msg||'パスワードを入れてください';$('lockmsg').className=msg?'err':'';
  $('lockpw').value='';$('lockbtn').disabled=false;$('lock').hidden=false;
- const hasBio=!!bioGet();$('lockbio').hidden=!hasBio;$('lockbio').disabled=false;
+ const hasBio=!!bioGet();$('lockbio').hidden=!hasBio;diag();$('lockbio').disabled=false;
  if(hasBio){$('lockmsg').textContent=msg||'指紋でひらくを押してください'}else setTimeout(()=>$('lockpw').focus(),50);
 }
 $('lockf').onsubmit=async e=>{
