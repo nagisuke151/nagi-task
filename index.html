@@ -155,6 +155,8 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .note{margin:16px 0;padding:16px;border-radius:12px;background:var(--card);border-left:5px solid var(--gold);font-size:15px;box-shadow:0 2px 10px rgba(30,58,95,.06)}
 .note p{margin:0 0 12px}.note p:last-child{margin:12px 0 0}.note a{color:var(--ink);font-weight:800}
 .note .btn{width:100%}
+.login input,.set input{width:100%;height:50px;border:0;border-radius:8px;background:var(--soft);padding:0 14px;font-size:16px;margin:0 0 10px;color:var(--ink)}
+.login .btn,.set .btn{width:100%}
 .more{display:block;margin:16px auto 0;min-height:44px;padding:0 18px;color:var(--ink);font-weight:800}
 </style>
 <main class="wrap" id="main" aria-live="polite"></main>
@@ -311,10 +313,14 @@ const byRank=(a,b)=>rank(a)-rank(b)||b.post-a.post||byDue(a,b);
 const empty=(a,b)=>`<div class="empty">${I.sun}<b>${a}</b>${b||''}</div>`;
 function note(){
  const e=S.err;if(!e)return '';
- if(e.code==='nokey'||e.code==='auth')return `<div class="note"><p>${e.code==='auth'?'合言葉が違います。':'最初に一度だけ、合言葉を入れてください。'}</p><input id="keyin" type="password" autocomplete="off" placeholder="合言葉" style="width:100%;height:48px;border:0;border-radius:8px;background:var(--soft);padding:0 14px;font-size:16px;margin-bottom:10px"><button class="btn go" data-act="savekey">保存してつなぐ</button></div>`;
+ if(e.code==='nokey'||e.code==='auth'||e.code==='locked'){
+  const msg=e.code==='locked'?'失敗が続いたため10分間ロックしています。少し待ってから入れてください。':e.code==='auth'?'パスワードが違います。':'パスワードを入れてください。';
+  return `<div class="note login"><p><b>ログイン</b><br>${msg}</p><input id="keyin" type="password" autocomplete="current-password" placeholder="パスワード" aria-label="パスワード"><button class="btn go" data-act="savekey">ログイン</button></div>`;
+ }
  const msg=e.code==='offline'?'ネットにつながっていません。つながったら自動で読み直します。':'シートとの同期に失敗しました。';
  return `<div class="note"><p>${msg}${S.got.t?'表示は最後に読めた内容です。':''}</p><button class="btn no" data-act="retry">もう一度同期する</button><p><a href="${SHEET_URL}" target="_blank" rel="noopener">スプレッドシートを直接開く →</a></p></div>`;
 }
+const settings=()=>`<h2><span>設定</span></h2><div class="cd set"><div class="tt">パスワード</div><p class="why" style="background:none;padding:0;margin:6px 0 12px">ほかのスマホや入れ直したときは、このパスワードでログインします。6文字以上。</p><input id="pw1" type="password" autocomplete="new-password" placeholder="新しいパスワード" aria-label="新しいパスワード"><input id="pw2" type="password" autocomplete="new-password" placeholder="もう一度" aria-label="新しいパスワード（確認）"><button class="btn go" data-act="setpw">パスワードを設定</button><button class="more" data-act="logout" style="margin-top:6px">このスマホからログアウト</button></div>`;
 function cats(){
  const el=$('cats');el.hidden=tab!=='all';
  if(tab==='all')el.innerHTML=SRC.map(([v,l,ic])=>`<button class="cat" data-act="src" data-v="${v}" aria-pressed="${S.src===v}"><i>${ic}</i>${l}</button>`).join('');
@@ -357,6 +363,7 @@ function render(){
   const d=S.tasks.filter(t=>t.st==='完了').sort((a,b)=>(parseD(b.done)||0)-(parseD(a.done)||0));
   const show=S.doneMore?d:d.slice(0,30);
   h+=d.length?group('完了',show)+(d.length>30&&!S.doneMore?`<button class="more" data-act="more">ほか${d.length-30}件を表示</button>`:''):empty('まだ完了したタスクはありません');
+  h+=settings();
  }
  m.innerHTML=h;
  const q=$('q');if(q)q.addEventListener('input',e=>{S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(pos,pos)});
@@ -499,9 +506,13 @@ async function onAct(e){
  else if(a==='rest'){S.showRest=!S.showRest;render()}
  else if(a==='push')pushTask(id);
  else if(a==='savekey'){const v=($('keyin').value||'').trim();if(!v)return;KEY=v;try{localStorage.setItem('nt-key',v)}catch(x){}S.err=null;render();refresh()}
+ else if(a==='setpw'){const p1=$('pw1').value,p2=$('pw2').value;if(p1.length<6){toast('6文字以上にしてください');return}if(p1!==p2){toast('2回の入力が一致しません');return}
+  S.busy++;syncLine();try{await gs('setPassword',p1);KEY=p1;try{localStorage.setItem('nt-key',p1)}catch(x){}$('pw1').value='';$('pw2').value='';toast('パスワードを設定しました')}catch(err){toast(err.code==='tool_error'&&err.message?err.message:'設定できませんでした')}S.busy--;syncLine()}
+ else if(a==='logout'){try{localStorage.removeItem('nt-key')}catch(x){}KEY='';S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err={code:'nokey'};render()}
  else if(a==='retry'){S.busy++;syncLine();try{await loadNow()}catch(err){S.err=err}S.busy--;render()}
 }
-$('main').onclick=onAct;$('cats').onclick=onAct;
+$('main').onclick=onAct;
+$('main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='keyin'){e.preventDefault();$('main').querySelector('[data-act=savekey]').click()}});$('cats').onclick=onAct;
 setInterval(syncLine,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 setInterval(()=>{if(!document.hidden&&!S.busy)refresh()},60000);
