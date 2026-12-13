@@ -520,7 +520,7 @@ async function onAct(e){
  else if(a==='setpw'){const p1=$('pw1').value,p2=$('pw2').value;if(p1.length<6){toast('6文字以上にしてください');return}if(p1!==p2){toast('2回の入力が一致しません');return}
   S.busy++;syncLine();try{await gs('setPassword',p1);KEY=p1;const hadBio=!!bioGet();if(hadBio)bioClear();$('pw1').value='';$('pw2').value='';toast(hadBio?'パスワードを設定しました。指紋は登録し直してください':'パスワードを設定しました');render()}catch(err){toast(err.code==='tool_error'&&err.message?err.message:'設定できませんでした')}S.busy--;syncLine()}
  else if(a==='logout')lock();
- else if(a==='bio-on'){try{await bioRegister();toast('指紋を登録しました');render()}catch(err){toast(err&&err.message==='noprf'?'この端末では指紋の保存に対応していません':'登録できませんでした（'+(err&&(err.name+':'+err.message)||'不明')+'）')}}
+ else if(a==='bio-on'){try{const md=await bioRegister();toast(md==='gate'?'指紋を登録しました（簡易方式）':'指紋を登録しました');render()}catch(err){toast(err&&err.message==='noprf'?'この端末では指紋の保存に対応していません':'登録できませんでした（'+(err&&(err.name+':'+err.message)||'不明')+'）')}}
  else if(a==='bio-off'){bioClear();toast('指紋を解除しました');render()}
  else if(a==='retry'){S.busy++;syncLine();try{await loadNow()}catch(err){S.err=err}S.busy--;render()}
 }
@@ -537,7 +537,7 @@ const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const bioGet=()=>{try{return JSON.parse(localStorage.getItem(BIO)||'null')}catch(e){return null}};
 const bioClear=()=>{try{localStorage.removeItem(BIO)}catch(e){}};
-const bioTx=()=>bioGet()?'登録済み。開くときに指紋の確認が出ます。':bioOK?'パスワードの代わりに指紋で開けます。パスワードは暗号化してこのスマホにだけ保存します。':'この端末・ブラウザでは使えません。パスワードで開いてください。';
+const bioTx=()=>bioGet()?(bioGet().mode==='gate'?'登録済み（簡易方式）。ロック画面の「指紋でひらく」で開けます。':'登録済み。ロック画面の「指紋でひらく」で開けます。'):bioOK?'パスワードの代わりに指紋で開けます。パスワードは暗号化してこのスマホにだけ保存します。':'この端末・ブラウザでは使えません。パスワードで開いてください。';
 const bioBtn=()=>bioGet()?'<button class="btn no" data-act="bio-off" style="width:100%">指紋を解除</button>':bioOK?'<button class="btn go" data-act="bio-on">指紋を登録</button>':'';
 async function prfKey(credId,salt){
  const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:credId}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
@@ -545,25 +545,38 @@ async function prfKey(credId,salt){
  if(!out)throw new Error('noprf');
  return crypto.subtle.importKey('raw',out,'AES-GCM',false,['encrypt','decrypt']);
 }
+function idbKey(){
+ return new Promise((res,rej)=>{const o=indexedDB.open('nagi-task',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const db=o.result;const g=db.transaction('k').objectStore('k').get('aes');g.onerror=()=>rej(g.error);
+   g.onsuccess=async()=>{if(g.result){res(g.result);return}
+    try{const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);const t=db.transaction('k','readwrite');t.objectStore('k').put(k,'aes');t.oncomplete=()=>res(k);t.onerror=()=>rej(t.error)}catch(e){rej(e)}}}});
+}
 async function bioRegister(){
  if(!KEY)return;
  const salt=rnd(32);
  const c=await navigator.credentials.create({publicKey:{rp:{name:'凪のタスク',id:location.hostname},user:{id:rnd(16),name:'nagi-task',displayName:'凪のタスク'},challenge:rnd(32),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
- const ex=c.getClientExtensionResults();
- if(!ex||!ex.prf||ex.prf.enabled===false)throw new Error('noprf');
- const id=new Uint8Array(c.rawId);
- const key=await prfKey(id,salt);
+ const id=new Uint8Array(c.rawId);const ex=c.getClientExtensionResults()||{};
+ let key,mode='prf';
+ if(ex.prf&&ex.prf.enabled){try{key=await prfKey(id,salt)}catch(e){key=null}}
+ if(!key){mode='gate';key=await idbKey()}
  const iv=rnd(12);
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(KEY));
- localStorage.setItem(BIO,JSON.stringify({id:b64e(id),salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}));
+ localStorage.setItem(BIO,JSON.stringify({mode,id:b64e(id),salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}));
  if(!bioGet())throw new Error('nostore');
+ return mode;
 }
 async function bioUnlock(){
  const b=bioGet();if(!b)return;
  $('lockbio').disabled=true;$('lockmsg').className='';$('lockmsg').textContent='指紋を確認しています…';
  let pw;
- try{const key=await prfKey(b64d(b.id),b64d(b.salt));pw=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(b.iv)},key,b64d(b.ct)))}
- catch(e){$('lockbio').disabled=false;$('lockmsg').className='err';$('lockmsg').textContent=e&&e.message==='noprf'?'この端末では指紋で開けません。パスワードを入れてください':'指紋で開けませんでした（'+(e&&e.name||'不明')+'）。もう一度押すか、パスワードを入れてください';return}
+ try{
+  let key;
+  if(b.mode==='gate'){
+   await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:b64d(b.id)}],userVerification:'required',timeout:60000}});
+   key=await idbKey();
+  }else key=await prfKey(b64d(b.id),b64d(b.salt));
+  pw=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(b.iv)},key,b64d(b.ct)));
+ }catch(e){$('lockbio').disabled=false;$('lockmsg').className='err';$('lockmsg').textContent='指紋で開けませんでした（'+(e&&e.name||'不明')+'）。もう一度押すか、パスワードを入れてください';return}
  KEY=pw;
  try{await loadNow();$('lock').hidden=true;render()}
  catch(err){KEY='';$('lockbio').disabled=false;$('lockmsg').className='err';
@@ -573,8 +586,8 @@ async function bioUnlock(){
 $('lockbio').onclick=()=>bioUnlock();
 (async()=>{try{bioOK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){bioOK=false}diag();if(tab==='done')render()})();
 
-const VER='v8';
-function diag(){const el=$('lockdiag');if(el)el.textContent=`${VER}・指紋の登録: ${bioGet()?'あり':'なし'}・端末: ${bioOK?'対応':'未確認/非対応'}`}
+const VER='v9';
+function diag(){const el=$('lockdiag');if(el)el.textContent=`${VER}・指紋の登録: ${bioGet()?(bioGet().mode==='gate'?'あり(簡易)':'あり'):'なし'}・端末: ${bioOK?'対応':'未確認/非対応'}`}
 function lock(msg){
  KEY='';S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err=null;closeSheet();render();
  $('lockmsg').textContent=msg||'パスワードを入れてください';$('lockmsg').className=msg?'err':'';
