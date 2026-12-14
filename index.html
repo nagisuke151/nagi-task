@@ -540,7 +540,7 @@ const bioClear=()=>{try{localStorage.removeItem(BIO)}catch(e){}};
 const bioTx=()=>bioGet()?(bioGet().mode==='gate'?'登録済み（簡易方式）。ロック画面の「指紋でひらく」で開けます。':'登録済み。ロック画面の「指紋でひらく」で開けます。'):bioOK?'パスワードの代わりに指紋で開けます。パスワードは暗号化してこのスマホにだけ保存します。':'この端末・ブラウザでは使えません。パスワードで開いてください。';
 const bioBtn=()=>bioGet()?'<button class="btn no" data-act="bio-off" style="width:100%">指紋を解除</button>':bioOK?'<button class="btn go" data-act="bio-on">指紋を登録</button>':'';
 async function prfKey(credId,salt){
- const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
+ const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:credId,transports:['internal','hybrid']}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
  if(b64e(a.rawId)!==b64e(credId))throw new Error('othercred');
  const r=a.getClientExtensionResults();const out=r&&r.prf&&r.prf.results&&r.prf.results.first;
  if(!out)throw new Error('noprf');
@@ -588,7 +588,7 @@ async function bioUnlock(){
 $('lockbio').onclick=()=>bioUnlock();
 (async()=>{try{bioOK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){bioOK=false}diag();if(tab==='done')render()})();
 
-const VER='v12';
+const VER='v13';
 function diag(){const el=$('lockdiag');if(el)el.textContent=`${VER}・指紋の登録: ${bioGet()?(bioGet().mode==='gate'?'あり(簡易)':'あり'):'なし'}・端末: ${bioOK?'対応':'未確認/非対応'}`}
 function lock(msg){
  KEY='';S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err=null;closeSheet();render();
