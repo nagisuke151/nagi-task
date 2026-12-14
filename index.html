@@ -555,7 +555,7 @@ function idbKey(){
 async function bioRegister(){
  if(!KEY)return;
  const salt=rnd(32);
- const c=await navigator.credentials.create({publicKey:{rp:{name:'凪のタスク',id:location.hostname},user:{id:rnd(16),name:'nagi-task',displayName:'凪のタスク'},challenge:rnd(32),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
+ const c=await navigator.credentials.create({publicKey:{rp:{name:'凪のタスク',id:location.hostname},user:{id:rnd(16),name:'nagi-task',displayName:'凪のタスク'},challenge:rnd(32),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',requireResidentKey:true,userVerification:'required'},timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
  const id=new Uint8Array(c.rawId);const ex=c.getClientExtensionResults()||{};
  let key,mode='prf';
  if(ex.prf&&ex.prf.enabled){try{key=await prfKey(id,salt)}catch(e){key=null}}
@@ -588,7 +588,7 @@ async function bioUnlock(){
 $('lockbio').onclick=()=>bioUnlock();
 (async()=>{try{bioOK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){bioOK=false}diag();if(tab==='done')render()})();
 
-const VER='v11';
+const VER='v12';
 function diag(){const el=$('lockdiag');if(el)el.textContent=`${VER}・指紋の登録: ${bioGet()?(bioGet().mode==='gate'?'あり(簡易)':'あり'):'なし'}・端末: ${bioOK?'対応':'未確認/非対応'}`}
 function lock(msg){
  KEY='';S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err=null;closeSheet();render();
