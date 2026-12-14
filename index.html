@@ -520,7 +520,7 @@ async function onAct(e){
  else if(a==='setpw'){const p1=$('pw1').value,p2=$('pw2').value;if(p1.length<6){toast('6文字以上にしてください');return}if(p1!==p2){toast('2回の入力が一致しません');return}
   S.busy++;syncLine();try{await gs('setPassword',p1);KEY=p1;const hadBio=!!bioGet();if(hadBio)bioClear();$('pw1').value='';$('pw2').value='';toast(hadBio?'パスワードを設定しました。指紋は登録し直してください':'パスワードを設定しました');render()}catch(err){toast(err.code==='tool_error'&&err.message?err.message:'設定できませんでした')}S.busy--;syncLine()}
  else if(a==='logout')lock();
- else if(a==='bio-on'){try{const md=await bioRegister();toast(md==='gate'?'指紋を登録しました（簡易方式）':'指紋を登録しました');render()}catch(err){toast(err&&err.message==='noprf'?'この端末では指紋の保存に対応していません':'登録できませんでした（'+(err&&(err.name+':'+err.message)||'不明')+'）')}}
+ else if(a==='bio-on'){toast('登録画面を開いています…（反応がなければ1分ほどでエラーが出ます）');try{const md=await bioRegister();toast(md==='gate'?'指紋を登録しました（簡易方式）':'指紋を登録しました');render()}catch(err){toast(err&&err.message==='noprf'?'この端末では指紋の保存に対応していません':'登録できませんでした（'+(err&&(err.name+':'+err.message)||'不明')+'）')}}
  else if(a==='bio-off'){bioClear();toast('指紋を解除しました');render()}
  else if(a==='retry'){S.busy++;syncLine();try{await loadNow()}catch(err){S.err=err}S.busy--;render()}
 }
@@ -588,7 +588,7 @@ async function bioUnlock(){
 $('lockbio').onclick=()=>bioUnlock();
 (async()=>{try{bioOK=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){bioOK=false}diag();if(tab==='done')render()})();
 
-const VER='v10';
+const VER='v11';
 function diag(){const el=$('lockdiag');if(el)el.textContent=`${VER}・指紋の登録: ${bioGet()?(bioGet().mode==='gate'?'あり(簡易)':'あり'):'なし'}・端末: ${bioOK?'対応':'未確認/非対応'}`}
 function lock(msg){
  KEY='';S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err=null;closeSheet();render();
