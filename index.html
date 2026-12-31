@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png?v=18">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=18">
 <meta name="theme-color" content="#1c1c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -209,7 +209,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .lock button{width:100%;min-height:56px;border-radius:12px;background:#fff;color:#141414;border:0;font:800 16px/1 "Montserrat","Noto Sans JP",sans-serif;letter-spacing:.08em}
 .lock button:disabled{opacity:.6}
 </style>
-<div class="lock" id="lock" hidden><form id="lockf" autocomplete="on"><img src="icon-192.png" alt=""><h1>凪のタスク</h1><p id="lockmsg">パスワードを入れてください</p><input id="lockpw" type="password" placeholder="パスワード" enterkeyhint="go" autocomplete="current-password" aria-label="パスワード" required><button id="lockbtn" type="submit">ひらく</button><small id="lockdiag" style="font-size:12px;color:#a8a8a8;margin-top:8px"></small></form></div>
+<div class="lock" id="lock" hidden><form id="lockf" autocomplete="on"><img src="icon-moon-192.png" alt=""><h1>凪のタスク</h1><p id="lockmsg">パスワードを入れてください</p><input id="lockpw" type="password" placeholder="パスワード" enterkeyhint="go" autocomplete="current-password" aria-label="パスワード" required><button id="lockbtn" type="submit">ひらく</button><small id="lockdiag" style="font-size:12px;color:#a8a8a8;margin-top:8px"></small></form></div>
 <div class="toast" id="toast" role="status"><span id="toasttx"></span><button id="toastbtn">元に戻す</button></div>
 
 <style>
@@ -718,7 +718,7 @@ function loginKey(make){
 async function keepLogin(){try{const k=await loginKey(true),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(KEY));localStorage.setItem(LG,JSON.stringify({iv:b64e(iv),ct:b64e(ct),until:Date.now()+KEEP}));return kept()}catch(e){return false}}
 async function takeLogin(){if(!kept()){dropLogin();return ''}try{const v=JSON.parse(localStorage.getItem(LG)),k=await loginKey(false);return k?new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(v.iv)},k,b64d(v.ct))):''}catch(e){return ''}}
 
-const VER='v17';
+const VER='v18';
 $('lockdiag').textContent=VER;
 function lock(msg){
  if(isOn('sheet')){const d=grabForm();if(d.id||d.x[0].trim()||d.x[2].trim())S.draft=d}
