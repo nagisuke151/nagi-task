@@ -203,13 +203,14 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .lock img{width:88px;height:88px;border-radius:22px}
 .lock h1{font:800 24px/1.2 "Montserrat","Noto Sans JP",sans-serif;margin:6px 0 0}
 .lock p{margin:0;font-size:14px;color:#b0b0b0;min-height:21px}
+.lock #locknote{font-size:13px;line-height:1.6;text-align:left;min-height:0}
 .lock p.err{color:#ff7e82;font-weight:700}
 .lock input{width:100%;height:54px;border:1.5px solid #8a8a8a;border-radius:12px;background:#2e2e2e;color:#fff;padding:0 16px;font-size:18px;text-align:center;letter-spacing:.1em}
 .lock input::placeholder{color:#a8a8a8;letter-spacing:0}
 .lock button{width:100%;min-height:56px;border-radius:12px;background:#fff;color:#141414;border:0;font:800 16px/1 "Montserrat","Noto Sans JP",sans-serif;letter-spacing:.08em}
 .lock button:disabled{opacity:.6}
 </style>
-<div class="lock" id="lock" hidden><form id="lockf" autocomplete="on"><img src="icon-nagi-192.png" alt=""><h1>凪のタスク</h1><p id="lockmsg">パスワードを入れてください</p><input id="lockpw" type="password" placeholder="パスワード" enterkeyhint="go" autocomplete="current-password" aria-label="パスワード" required><button id="lockbtn" type="submit">ひらく</button><small id="lockdiag" style="font-size:12px;color:#a8a8a8;margin-top:8px"></small></form></div>
+<div class="lock" id="lock" hidden><form id="lockf" autocomplete="on"><img src="icon-nagi-192.png" alt=""><h1>凪のタスク</h1><p id="lockmsg">パスワードを入れてください</p><input id="lockpw" type="password" placeholder="パスワード" enterkeyhint="go" autocomplete="current-password" aria-label="パスワード" required><button id="lockbtn" type="submit">ひらく</button><p id="locknote"></p><small id="lockdiag" style="font-size:12px;color:#a8a8a8;margin-top:8px"></small></form></div>
 <div class="toast" id="toast" role="status"><span id="toasttx"></span><button id="toastbtn">元に戻す</button></div>
 
 <style>
@@ -363,7 +364,7 @@ function note(){
  const msg=e.code==='offline'?'ネットにつながっていません。つながったら自動で読み直します。':'シートとの同期に失敗しました。';
  return `<div class="note"><p>${msg}${S.got.t?'表示は最後に読めた内容です。':''}</p><button class="btn no" data-act="retry">もう一度同期する</button><p><a href="${SHEET_URL}" target="_blank" rel="noopener">スプレッドシートを直接開く →</a></p></div>`;
 }
-const settings=()=>`<div class="cd set" style="margin-top:20px"><div class="tt">パスワード</div><p class="why" style="background:none;padding:0;margin:6px 0 12px">ほかのスマホや入れ直したときは、このパスワードでログインします。6文字以上。</p><input id="pw1" type="password" autocomplete="new-password" placeholder="新しいパスワード" aria-label="新しいパスワード"><input id="pw2" type="password" autocomplete="new-password" placeholder="もう一度" aria-label="新しいパスワード（確認）"><button class="btn go" data-act="setpw">パスワードを設定</button><div class="tt" style="margin-top:18px">パスワードを聞く回数</div><p class="why" style="background:none;padding:0;margin:6px 0 12px">${kept()?'今は、このスマホでは30日に1回だけ聞きます。':'今は、アプリを1分離れるたびに聞きます。30日に1回にもできます。その間は、ロックを解除したこのスマホを持つ人なら誰でも中身を見られます。'}</p><button class="btn no" data-act="keep">${kept()?'毎回聞くように戻す':'30日に1回にする'}</button><button class="more" data-act="logout" style="margin-top:6px">今すぐロックする</button></div>`;
+const settings=()=>`<div class="cd set" style="margin-top:20px"><div class="tt">パスワード</div><p class="why" style="background:none;padding:0;margin:6px 0 12px">ほかのスマホや入れ直したときは、このパスワードでログインします。6文字以上。</p><input id="pw1" type="password" autocomplete="new-password" placeholder="新しいパスワード" aria-label="新しいパスワード"><input id="pw2" type="password" autocomplete="new-password" placeholder="もう一度" aria-label="新しいパスワード（確認）"><button class="btn go" data-act="setpw">パスワードを設定</button><div class="tt" style="margin-top:18px">パスワードを聞くか</div><p class="why" style="background:none;padding:0;margin:6px 0 12px">${kept()?'この端末では聞きません。ロックの外れたこの端末を持つ人は、中を見られます。':'アプリを1分離れるたびに聞きます。'}</p><button class="btn no" data-act="keep">${kept()?'毎回聞くようにする':'もう聞かないようにする'}</button><button class="more" data-act="logout" style="margin-top:6px">今すぐロックする</button></div>`;
 const MOVED=/^\[Googleへ (\d+\/\d+)\]\s*/;
 const memoOf=t=>String(t.memo||t.why||'').replace(/^\[自動延期\d+回目\]\s*/,'');
 function workCard(t,cand){
@@ -692,7 +693,7 @@ async function onAct(e){
  else if(a==='setpw'){const p1=$('pw1').value,p2=$('pw2').value;if(p1.length<6){toast('6文字以上にしてください');return}if(p1!==p2){toast('2回の入力が一致しません');return}
   S.busy++;syncLine();try{await gs('setPassword',p1);KEY=p1;if(kept())await keepLogin();$('pw1').value='';$('pw2').value='';toast('パスワードを設定しました');render()}catch(err){toast(err.code==='tool_error'&&err.message?err.message:'設定できませんでした')}S.busy--;syncLine()}
  else if(a==='logout'){dropLogin();lock()}
- else if(a==='keep'){if(kept()){dropLogin();toast('毎回聞くように戻しました')}else toast(await keepLogin()?'30日に1回にしました':'このスマホでは設定できませんでした');render()}
+ else if(a==='keep'){if(kept()){setAsk(true);dropLogin();toast('毎回聞くようにしました')}else{setAsk(false);toast(await keepLogin()?'もう聞きません':'この端末では設定できませんでした')}render()}
  else if(a==='retry')refresh(true);
 }
 $('main').onclick=onAct;
@@ -704,9 +705,12 @@ setInterval(()=>{if(!document.hidden&&!S.busy)refresh()},60000);
 /* 前の版が残した指紋用のデータを消す。パスワードで開けた後だけ（開けない時に前の版へ戻せるように） */
 function dropBio(){try{localStorage.removeItem('nt-bio')}catch(e){}try{indexedDB.deleteDatabase('nagi-task')}catch(e){}}
 
-const LG='nt-login',KEEP=30*864e5;
+/* 1回入れたら、その端末ではずっと聞かない（2026-12-31 本人の希望）。設定で「毎回聞く」にもできる */
+const LG='nt-login',ASK='nt-ask';
+const askAlways=()=>{try{return localStorage.getItem(ASK)==='1'}catch(e){return false}};
+const setAsk=on=>{try{on?localStorage.setItem(ASK,'1'):localStorage.removeItem(ASK)}catch(e){}};
 const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b))),b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-const kept=()=>{try{const v=JSON.parse(localStorage.getItem(LG)||'null');return !!v&&v.until>Date.now()}catch(e){return false}};
+const kept=()=>{try{const v=JSON.parse(localStorage.getItem(LG)||'null');return !!v&&!!v.ct&&!askAlways()}catch(e){return false}};
 const dropLogin=()=>{try{localStorage.removeItem(LG)}catch(e){}};
 /* パスワードは、このスマホから取り出せない鍵で暗号化して置く */
 function loginKey(make){
@@ -715,15 +719,16 @@ function loginKey(make){
    g.onsuccess=async()=>{if(g.result||!make){end(g.result||null);return}
     try{const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),t=db.transaction('k','readwrite');t.objectStore('k').put(k,'aes');t.oncomplete=()=>end(k);t.onerror=()=>rej(t.error)}catch(e){rej(e)}}}});
 }
-async function keepLogin(){try{const k=await loginKey(true),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(KEY));localStorage.setItem(LG,JSON.stringify({iv:b64e(iv),ct:b64e(ct),until:Date.now()+KEEP}));return kept()}catch(e){return false}}
+async function keepLogin(){try{const k=await loginKey(true),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(KEY));localStorage.setItem(LG,JSON.stringify({iv:b64e(iv),ct:b64e(ct)}));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});return kept()}catch(e){return false}}
 async function takeLogin(){if(!kept()){dropLogin();return ''}try{const v=JSON.parse(localStorage.getItem(LG)),k=await loginKey(false);return k?new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(v.iv)},k,b64d(v.ct))):''}catch(e){return ''}}
 
-const VER='v19';
+const VER='v20';
 $('lockdiag').textContent=VER;
 function lock(msg){
  if(isOn('sheet')){const d=grabForm();if(d.id||d.x[0].trim()||d.x[2].trim())S.draft=d}
  const dr=S.draft;KEY='';epoch++;holdTo=0;dirty();toastOff();S.bulk=null;S.copied.clear();S.tasks=[];S.cands=[];S.got={t:false,c:false};S.err=null;closeSheet();render();S.draft=dr;if(dr)S.half=null;
  $('lockmsg').textContent=msg||'パスワードを入れてください';$('lockmsg').className=msg?'err':'';
+ $('locknote').textContent=askAlways()?'':'入れるのは1回だけです。次からこの端末では聞きません。ロックの外れたこの端末を持つ人は、中を見られます。';
  $('lockpw').value='';$('lockbtn').disabled=false;$('lock').hidden=false;
  setTimeout(()=>$('lockpw').focus(),50);
 }
@@ -731,7 +736,7 @@ $('lockf').onsubmit=async e=>{
  e.preventDefault();const v=$('lockpw').value;if(!v)return;
  $('lockbtn').disabled=true;$('lockmsg').className='';$('lockmsg').textContent='確認しています…';
  KEY=v;
- try{await loadNow();$('lock').hidden=true;$('lockpw').value='';render();dropBio();resume()}
+ try{await loadNow();if(!askAlways())await keepLogin();$('lock').hidden=true;$('lockpw').value='';render();dropBio();resume()}
  catch(err){KEY='';$('lockbtn').disabled=false;$('lockpw').value='';$('lockpw').focus();
   $('lockmsg').className='err';$('lockmsg').textContent=err.code==='auth'?'パスワードが違います':err.code==='locked'?'失敗が続いたため10分間ロック中です':err.code==='offline'?'ネットにつながっていません':'つながりませんでした。もう一度試してください'}
 };
