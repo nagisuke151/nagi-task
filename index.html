@@ -134,6 +134,8 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .sk{height:72px;border-radius:12px;background:var(--card);animation:pl 1.2s ease-in-out infinite alternate}@keyframes pl{to{opacity:.4}}
 .cd{background:var(--card);border-radius:12px;padding:16px;border:1px solid var(--line)}
 .cd .mt{margin-top:8px}
+.ln{display:inline-block;max-width:100%;padding:9px 0;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+.ln::after{content:"↗";margin-left:4px;display:inline-block}
 .cd .why{font-size:14px;font-weight:500;color:var(--ink);margin:10px 0 14px;padding:10px 12px;border-radius:8px;background:var(--soft);overflow-wrap:anywhere}
 .cd .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{min-height:48px;border-radius:8px;font:800 14px/1 "Montserrat","Noto Sans JP",sans-serif;letter-spacing:.08em}
@@ -267,6 +269,8 @@ const WD='日月火水木金土';
 const TITLES={today:'今日',all:'一覧',work:'仕事',cand:'候補',done:'完了',set:'設定'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+/* 文中のURLを押せるようにする。日本語・引用符・山かっこはURLに含めない */
+const lk=s=>String(s??'').split(/(https?:\/\/[\x21\x23-\x26\x28-\x3b\x3d\x3f-\x7e]+)/).map((x,i)=>{if(i%2===0)return esc(x);const e=(x.includes('(')?/[.,;:!?]+$/:/[.,;:!?)\]]+$/).exec(x),u=e?x.slice(0,e.index):x;return `<a class="ln" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>${esc(e?e[0]:'')}`}).join('');
 let tab='today';try{tab=localStorage.getItem('nt-tab')||'today'}catch(e){}
 if(!TITLES[tab]||tab==='set')tab='today';
 const S={tasks:[],cands:[],got:{t:false,c:false},err:null,synced:0,busy:0,q:'',src:'すべて',doneMore:false,showRest:false,day:null,copied:new Set(),opened:new Set(),bulk:null};
@@ -370,7 +374,7 @@ const memoOf=t=>String(t.memo||t.why||'').replace(/^\[自動延期\d+回目\]\s*
 function workCard(t,cand){
  const id=esc(t.id),m=memoOf(t),cp=S.copied.has(t.id),n=diff(t.due);
  const meta=[t.due&&parseD(t.due)?`<span class="ic">${I.cal}${cand?'期限案 ':''}${esc(cand||n>1?md(parseD(t.due)):dueTxt(t))}</span>`:'',!cand&&t.pri==='高'?'<span class="imp">重要</span>':''].filter(Boolean).join('');
- return `<li class="cd wcd" id="it-${id}">${cand?`<div class="tt">${esc(nameOf(t.title))}</div>`:`<button class="tt" data-act="edit" data-id="${id}" style="text-align:left;min-height:44px">${esc(nameOf(t.title))}</button>`}${meta?`<div class="mt">${meta}</div>`:''}${m?`<button class="memo ${S.opened.has(t.id)?'':'cut'}" data-act="wopen" data-id="${id}">${esc(m)}</button>`:''}<div class="two"><button class="btn no cp ${cp?'ok':''}" data-act="wcopy" data-id="${id}">${cp?'コピー済み':'コピー'}</button><button class="btn go" data-act="wmove" data-id="${id}">Googleに入れた</button></div><div class="sub">${m?`<button data-act="wmemo" data-id="${id}">メモをコピー</button>`:'<i></i>'}<span>${cand?'':`<button data-act="wmine" data-id="${id}">私用に移す</button>`}<button data-act="wdrop" data-id="${id}">いらない</button></span></div></li>`;
+ return `<li class="cd wcd" id="it-${id}">${cand?`<div class="tt">${esc(nameOf(t.title))}</div>`:`<button class="tt" data-act="edit" data-id="${id}" style="text-align:left;min-height:44px">${esc(nameOf(t.title))}</button>`}${meta?`<div class="mt">${meta}</div>`:''}${m?`<${/https?:\/\//.test(m)?'div':'button'} class="memo ${S.opened.has(t.id)?'':'cut'}" data-act="wopen" data-id="${id}">${lk(m)}</${/https?:\/\//.test(m)?'div':'button'}>`:''}<div class="two"><button class="btn no cp ${cp?'ok':''}" data-act="wcopy" data-id="${id}">${cp?'コピー済み':'コピー'}</button><button class="btn go" data-act="wmove" data-id="${id}">Googleに入れた</button></div><div class="sub">${m?`<button data-act="wmemo" data-id="${id}">メモをコピー</button>`:'<i></i>'}<span>${cand?'':`<button data-act="wmine" data-id="${id}">私用に移す</button>`}<button data-act="wdrop" data-id="${id}">いらない</button></span></div></li>`;
 }
 /* まとめてコピーした後に、私用へ移したり消したりした物は外す */
 const bulkIds=()=>(S.bulk||[]).filter(i=>{const t=T(i),c=C(i);return t?open(t)&&W(t):c&&!c.dec&&W(c)});
@@ -428,7 +432,7 @@ function render(){
  }else if(tab==='work'){
   h+=workTab(wt,wc);
  }else if(tab==='cand'){
-  h+=pend.length?`<h2><span>採用するとタスクに入ります</span><span>${pend.length}件</span></h2><ul>${pend.map(c=>`<li class="cd"><div class="tt">${esc(nameOf(c.title))}</div><div class="mt"><span class="ic">${thIcon(kind(c.title))}${kind(c.title)}</span>${c.due&&parseD(c.due)?`<span class="ic">${I.cal}期限案 ${esc(md(parseD(c.due)))}</span>`:''}${c.at&&parseD(c.at)?`<span>${esc(md(parseD(c.at)))} 提案</span>`:''}</div>${c.why?`<div class="why">${esc(c.why)}</div>`:'<div style="height:14px"></div>'}<div class="row"><button class="btn no" data-act="rej" data-id="${esc(c.id)}">却下</button><button class="btn go" data-act="adopt" data-id="${esc(c.id)}">採用</button></div></li>`).join('')}</ul>`:empty('判断待ちの候補はありません','毎朝、やるか迷うものだけここに出します');
+  h+=pend.length?`<h2><span>採用するとタスクに入ります</span><span>${pend.length}件</span></h2><ul>${pend.map(c=>`<li class="cd"><div class="tt">${esc(nameOf(c.title))}</div><div class="mt"><span class="ic">${thIcon(kind(c.title))}${kind(c.title)}</span>${c.due&&parseD(c.due)?`<span class="ic">${I.cal}期限案 ${esc(md(parseD(c.due)))}</span>`:''}${c.at&&parseD(c.at)?`<span>${esc(md(parseD(c.at)))} 提案</span>`:''}</div>${c.why?`<div class="why">${lk(c.why)}</div>`:'<div style="height:14px"></div>'}<div class="row"><button class="btn no" data-act="rej" data-id="${esc(c.id)}">却下</button><button class="btn go" data-act="adopt" data-id="${esc(c.id)}">採用</button></div></li>`).join('')}</ul>`:empty('判断待ちの候補はありません','毎朝、やるか迷うものだけここに出します');
   const decided=S.cands.filter(c=>c.dec&&!W(c)).slice(-5).reverse();
   if(decided.length)h+=`<h2><span>最近の判断</span></h2><ul>${decided.map(c=>`<li class="cd" style="padding:12px 14px"><div class="dec"><span class="tag ${c.dec==='採用'?'y':''}">${esc(c.dec)}</span><span class="t">${esc(nameOf(c.title))}</span><small>${c.proc?esc(c.proc.replace(/[（(].*$/,'')):'明朝反映'}</small></div></li>`).join('')}</ul>`;
  }else if(tab==='done'){
@@ -525,7 +529,7 @@ const pick=(a,due)=>a.indexOf(parseD(due)?ymd(parseD(due)):'');
 function viewSheet(id){
  const t=T(id);if(!t)return;const d=t.st==='完了',m=memoTx(t.memo||'');
  const q=[['今日',today()],['明日',addD(today(),1)],['週末',weekend()],['1週間後',addD(today(),7)],['なし',null]];
- $('v-m').innerHTML=metaOf(t);$('v-in').innerHTML=`<h3 id="v-t">${esc(nameOf(t.title))}</h3>${m?`<p class="memo">${esc(m)}</p>`:''}<button class="btn go big" data-act="${d?'undo':'done'}" data-id="${esc(id)}">${d?'未完了に戻す':'完了にする'}</button>${d?'':`<div class="lb">期限を変える<div class="seg">${q.map(([l,v],i)=>`<button data-act="move" data-id="${esc(id)}" data-v="${v?ymd(v):''}" aria-pressed="${pick(q.map(x=>x[1]?ymd(x[1]):''),t.due)===i}">${l}</button>`).join('')}</div></div>`}<div class="acts"><button class="btn no" data-act="edit" data-id="${esc(id)}">編集する</button></div><p class="info">${esc([t.id,t.src&&'出どころ：'+t.src,t.added&&'追加 '+t.added].filter(Boolean).join('　'))}</p>`;
+ $('v-m').innerHTML=metaOf(t);$('v-in').innerHTML=`<h3 id="v-t">${esc(nameOf(t.title))}</h3>${m?`<p class="memo">${lk(m)}</p>`:''}<button class="btn go big" data-act="${d?'undo':'done'}" data-id="${esc(id)}">${d?'未完了に戻す':'完了にする'}</button>${d?'':`<div class="lb">期限を変える<div class="seg">${q.map(([l,v],i)=>`<button data-act="move" data-id="${esc(id)}" data-v="${v?ymd(v):''}" aria-pressed="${pick(q.map(x=>x[1]?ymd(x[1]):''),t.due)===i}">${l}</button>`).join('')}</div></div>`}<div class="acts"><button class="btn no" data-act="edit" data-id="${esc(id)}">編集する</button></div><p class="info">${esc([t.id,t.src&&'出どころ：'+t.src,t.added&&'追加 '+t.added].filter(Boolean).join('　'))}</p>`;
  $('scrim').classList.add('on');$('view').classList.add('on');$('view').scrollTop=0;guard();
 }
 async function copyTx(x){
@@ -676,7 +680,7 @@ $('pend').onclick=()=>go('cand');
 /* 下へ読み進めている間は＋を隠し、ボタンに重ならないようにする */
 let lastY=0;window.addEventListener('scroll',()=>{const y=Math.max(0,scrollY),d=y-lastY;if(Math.abs(d)<6)return;document.body.classList.toggle('down',d>0&&y>40);lastY=y},{passive:true});
 async function onAct(e){
- const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(e.target.closest('a.ln'))return;const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
  if(a==='done')setDone(id,true);
  else if(a==='undo')setDone(id,false);
  else if(a==='edit')openSheet(id);
@@ -722,7 +726,7 @@ function loginKey(make){
 async function keepLogin(){try{const k=await loginKey(true),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(KEY));localStorage.setItem(LG,JSON.stringify({iv:b64e(iv),ct:b64e(ct)}));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});return kept()}catch(e){return false}}
 async function takeLogin(){if(!kept()){dropLogin();return ''}try{const v=JSON.parse(localStorage.getItem(LG)),k=await loginKey(false);return k?new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(v.iv)},k,b64d(v.ct))):''}catch(e){return ''}}
 
-const VER='v20';
+const VER='v21';
 $('lockdiag').textContent=VER;
 function lock(msg){
  if(isOn('sheet')){const d=grabForm();if(d.id||d.x[0].trim()||d.x[2].trim())S.draft=d}
