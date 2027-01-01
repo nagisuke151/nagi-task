@@ -755,7 +755,9 @@ render();guard();
  try{await loadNow();render()}catch(e){if(e&&e.code!=='auth'&&kept()){S.err=e;render()}else{dropLogin();lock(e&&e.code==='auth'?'パスワードを入れ直してください':'')}}
 })();
 window.addEventListener('online',()=>refresh());
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+ /* 古い版の保存データ（合言葉時代の画面など）を画面側からも消す */
+ try{caches.keys().then(ks=>ks.filter(k=>k!=='nagi-task-sw-2027-01-01').forEach(k=>caches.delete(k)))}catch(e){}}
 }
 </script>
 </body>
